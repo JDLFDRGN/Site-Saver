@@ -34,6 +34,8 @@ FILE_TYPES = [("html", "HTML"), ("css", "CSS"), ("js", "JS"), ("image", "Images"
               ("font", "Fonts"), ("media", "Video / Audio"), ("other", "Other")]
 # file_kind() returns the key above; this is the folder name inside assets/ for each
 KIND_DIRS = {"css": "css", "js": "js", "image": "images", "font": "fonts", "media": "media", "other": "other"}
+EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+SOCIAL_RE = re.compile(r"^https?://([\w-]+\.)*(facebook|instagram|linkedin|twitter|x|tiktok|youtube)\.com/", re.I)
 PROFILE_DIR = os.path.join(os.path.expanduser("~"), ".save_site_profile")
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_OUT = os.path.join(SCRIPT_DIR, "saved")
@@ -228,6 +230,13 @@ def save_sites(urls, out, project, types, mobile, strip_js, show, do_zip, log, i
                     auto_scroll(pg, log, check)
                     settle(pg)
                     html = pg.content()
+                    links = pg.eval_on_selector_all("a[href]", "els => els.map(a => a.href)")
+                    emails = set(EMAIL_RE.findall(html_unescape(html)))
+                    emails |= {unquote(l[7:].split("?")[0]) for l in links if l.lower().startswith("mailto:")}
+                    emails = {e for e in emails if e and not e.lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"))}
+                    socials = {l for l in links if SOCIAL_RE.match(l)}
+                    log(f"   emails: {', '.join(sorted(emails)) or 'none'}")
+                    log(f"   socials: {', '.join(sorted(socials)) or 'none'}")
                     page_url = pg.url
                     if re.search(r"/(login|checkpoint)\b", urlparse(page_url).path):
                         log("   !! landed on a login/checkpoint page. Use 'Log in…' first.")
